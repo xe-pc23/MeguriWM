@@ -1,10 +1,10 @@
-# プラットフォーム方針: SIP 無効前提・SkyLight 優先
+# プラットフォーム方針: SIP の要件・SkyLight 優先
 
 2026-11-14 決定。対象は macOS 26 / Apple silicon。
 
 ## 決定事項
 
-1. **SIP は無効を前提とする。** 性能を最大化するため、SIP の完全無効化と、カーネル引数 `-arm64e_preview_abi` を動作の前提にする。前提を満たさない環境では起動を拒否する。性能を落とした縮退モードは用意しない。
+1. **Dock ブリッジに必要な SIP の 3 項目を確認する。** Debugging Restrictions、NVRAM Protections、Boot-arg Restrictions の無効化と、カーネル引数 `-arm64e_preview_abi` を動作の前提にする。SIP が完全に無効な構成も利用できる。前提を満たさない環境では起動を拒否する。性能を落とした縮退モードは用意しない。
 2. **SkyLight を AX より優先する。** WindowServer で読み書きできるものは SkyLight で扱う。経路は次の二つ。
    - 自プロセスの接続（T1）
    - Dock に注入したペイロード経由の接続（T2a）
@@ -24,7 +24,7 @@
 | リサイズ | 807 通知まで 10.2ms。アプリ依存 | 見た目だけなら transform で即時（実サイズは変わらない） | [PoC 1b / 2](../research/poc-results.md) |
 | 応答しないアプリの影響 | そのアプリのスレッドが最大でタイムアウトまで止まる | 影響しない | [observation.md](../development/observation.md) |
 
-経路を一本に絞ると、検証とテストの対象も半分で済む。SIP 有効環境への対応は、性能要件を満たせないため目標にしない。
+経路を一本に絞ると、検証とテストの対象も半分で済む。
 
 ## 役割分担
 

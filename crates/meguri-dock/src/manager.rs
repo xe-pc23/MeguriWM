@@ -72,8 +72,21 @@ impl Preflight {
                 self.macos
             )));
         }
-        if !self.sip.contains("status: disabled") {
-            return Err(Error::Precondition("Dock injection requires SIP disabled; MeguriWM does not change system security settings".into()));
+        let sip_fully_disabled = self.sip.lines().next().map(str::trim)
+            == Some("System Integrity Protection status: disabled.");
+        if !sip_fully_disabled
+            && ![
+                "Debugging Restrictions: disabled",
+                "NVRAM Protections: disabled",
+                "Boot-arg Restrictions: disabled",
+            ]
+            .into_iter()
+            .all(|required| self.sip.lines().any(|line| line.trim() == required))
+        {
+            return Err(Error::Precondition(
+                "Dock injection requires Debugging Restrictions, NVRAM Protections, and Boot-arg Restrictions to be disabled"
+                    .into(),
+            ));
         }
         if !self
             .boot_args
@@ -91,6 +104,59 @@ impl Preflight {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PARTIAL_SIP: &str = "System Integrity Protection status: unknown (Custom Configuration).\n\
+        \n\
+        Configuration:\n\
+        \tFilesystem Protections: enabled\n\
+        \tDebugging Restrictions: disabled\n\
+        \tNVRAM Protections: disabled\n\
+        \tBoot-arg Restrictions: disabled\n\
+        \tAuthenticated Root Requirement: enabled";
+
+    fn preflight(sip: &str) -> Preflight {
+        Preflight {
+            macos: "26.2".into(),
+            sip: sip.into(),
+            boot_args: "-arm64e_preview_abi".into(),
+            dock: DockIdentity::default(),
+            competing_processes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn accepts_partial_sip_with_the_three_required_protections_disabled() {
+        preflight(PARTIAL_SIP).validate().unwrap();
+    }
+
+    #[test]
+    fn accepts_fully_disabled_sip() {
+        preflight("System Integrity Protection status: disabled.")
+            .validate()
+            .unwrap();
+    }
+
+    #[test]
+    fn rejects_partial_sip_if_a_required_protection_is_enabled_or_missing() {
+        for protection in [
+            "Debugging Restrictions",
+            "NVRAM Protections",
+            "Boot-arg Restrictions",
+        ] {
+            let disabled = format!("\t{protection}: disabled\n");
+            let enabled = PARTIAL_SIP.replace(&disabled, &format!("\t{protection}: enabled\n"));
+            let missing = PARTIAL_SIP.replace(&disabled, "");
+
+            assert!(preflight(&enabled).validate().is_err(), "{protection}");
+            assert!(preflight(&missing).validate().is_err(), "{protection}");
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub enum SudoMode {
     #[default]

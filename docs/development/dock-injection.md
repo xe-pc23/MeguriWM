@@ -13,7 +13,7 @@
 
 ## 注入の流れ
 
-1. macOS 26、SIP 無効、稼働中のカーネル引数、競合 WM の不在を確認する。NSRunningApplication からログインユーザーの Dock を取得し、PID・UID・起動時刻を保持する。
+1. macOS 26、[SIP の前提条件](../../README.md#前提条件)、稼働中のカーネル引数、競合 WM の不在を確認する。NSRunningApplication からログインユーザーの Dock を取得し、PID・UID・起動時刻を保持する。
 2. 埋め込んだヘルパーと dylib を `/tmp/meguriwm-<uid>/<build-id>/` に展開する。ディレクトリは 0700、ヘルパーは 0700、dylib は 0600。キャッシュは所有者・モード・実体のバイト列を照合し、一時ファイルから rename して公開する。
 3. ユーザーごとの `inject.lock` を取得し、Dock の同一性を再確認する。同じビルドのサーバーへ接続できれば、そのまま返す。別ビルドなら明示的な停止を要求する。停止したソケットの残骸だけを削除する。
 4. ヘルパーは実行ファイルが `/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock` であり、PID・UID・起動時刻が要求と一致することを検証する。payload の実在・所有者・書き込み権限も検証してから `task_for_pid` を呼ぶ。
