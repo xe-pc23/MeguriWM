@@ -66,9 +66,11 @@ impl Preflight {
         })
     }
     pub fn validate(&self) -> Result<()> {
-        if self.macos.split('.').next() != Some("26") {
+        // Developed on 26.2; reported to work on 27 too, so only older releases are refused.
+        let major = self.macos.split('.').next().and_then(|m| m.parse::<u32>().ok());
+        if !major.is_some_and(|m| m >= 26) {
             return Err(Error::Precondition(format!(
-                "this injector targets macOS 26; found {}",
+                "this injector needs macOS 26 or later; found {}",
                 self.macos
             )));
         }
@@ -125,6 +127,22 @@ mod tests {
             boot_args: "-arm64e_preview_abi".into(),
             dock: DockIdentity::default(),
             competing_processes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn accepts_macos_27_with_partial_sip() {
+        let mut preflight = preflight(PARTIAL_SIP);
+        preflight.macos = "27.2.1".into();
+        preflight.validate().unwrap();
+    }
+
+    #[test]
+    fn rejects_macos_before_26() {
+        for version in ["15.7.2", "garbage", ""] {
+            let mut preflight = preflight(PARTIAL_SIP);
+            preflight.macos = version.into();
+            assert!(preflight.validate().is_err(), "{version}");
         }
     }
 
